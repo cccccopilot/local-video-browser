@@ -371,6 +371,7 @@ function render() {
 
 function playVideo(id) { window.location.href = '/play/' + id; }
 function escHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function escAttr(s) { return s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
 // ── 目录选择器 ──
 async function openDirPicker() {
@@ -379,7 +380,7 @@ async function openDirPicker() {
   try {
     const roots = await (await fetch('/api/dir/roots')).json();
     document.getElementById('quickPaths').innerHTML = roots.map(r =>
-      `<button class="quick-btn" onclick="browseDir('${r.path.replace(/'/g,"\\'")}')">${r.name}</button>`
+      `<button class="quick-btn" data-path="${escAttr(r.path)}">${r.name}</button>`
     ).join('');
   } catch(e) {}
   // 加载当前目录的 dir 数据作为起点
@@ -411,7 +412,7 @@ async function browseDir(path) {
 
     // 返回上级
     if (data.parent) {
-      html += `<div class="dir-item parent" onclick="browseDir('${data.parent.replace(/'/g,"\\'")}')">
+      html += `<div class="dir-item parent" data-path="${escAttr(data.parent)}">
         <span class="folder-icon">⬆️</span>
         <span class="dir-name">.. (上级目录)</span>
       </div>`;
@@ -430,7 +431,7 @@ async function browseDir(path) {
       html += '<div style="padding:20px;text-align:center;color:var(--text-dim)">没有子目录</div>';
     } else {
       for (const d of data.dirs) {
-        html += `<div class="dir-item" onclick="browseDir('${d.path.replace(/'/g,"\\'")}')">
+        html += `<div class="dir-item" data-path="${escAttr(d.path)}">
           <span class="folder-icon">📁</span>
           <span class="dir-name">${escHtml(d.name)}</span>
         </div>`;
@@ -480,6 +481,16 @@ document.querySelectorAll('.sort-btn').forEach(btn => {
 // 点击遮罩关闭
 document.getElementById('dirModal').addEventListener('click', e => {
   if (e.target === e.currentTarget) closeDirPicker();
+});
+
+// 事件委托：快捷路径 & 目录列表点击
+document.getElementById('quickPaths').addEventListener('click', e => {
+  const btn = e.target.closest('.quick-btn');
+  if (btn && btn.dataset.path) browseDir(btn.dataset.path);
+});
+document.getElementById('dirList').addEventListener('click', e => {
+  const item = e.target.closest('.dir-item[data-path]');
+  if (item) browseDir(item.dataset.path);
 });
 
 loadVideos();
